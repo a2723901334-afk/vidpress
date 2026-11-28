@@ -1,0 +1,1158 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>影压 VidPress · 本地视频压缩</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%237C6BFF'/%3E%3Cpath d='M16 7v12m-5-5 5 5 5-5' stroke='%23fff' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3Crect x='9' y='23' width='14' height='3' rx='1.5' fill='%233ED598'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#070910;
+  --panel:rgba(255,255,255,.045);
+  --panel-solid:#12151d;
+  --line:rgba(255,255,255,.08);
+  --line-soft:rgba(255,255,255,.05);
+  --txt:#E9EDF5;
+  --muted:#8B94A7;
+  --dim:#5F6779;
+  --acc:#7C6BFF;
+  --acc2:#4E8CFF;
+  --mint:#3ED598;
+  --warn:#FFB454;
+  --bad:#FF6B7A;
+  --r:18px;
+  --shadow:0 24px 60px -30px rgba(0,0,0,.9);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:
+    radial-gradient(900px 520px at 8% -8%, rgba(124,107,255,.20), transparent 60%),
+    radial-gradient(760px 480px at 96% 4%, rgba(62,213,152,.12), transparent 62%),
+    radial-gradient(700px 600px at 50% 120%, rgba(78,140,255,.10), transparent 65%),
+    var(--bg);
+  color:var(--txt);
+  font:14px/1.55 "Microsoft YaHei UI","Segoe UI",-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  overflow:hidden;
+}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:8px;border:3px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.26);background-clip:content-box}
+::-webkit-scrollbar-track{background:transparent}
+
+.app{height:100%;display:flex;flex-direction:column;padding:22px 26px 16px;gap:16px;max-width:1560px;width:100%;margin:0 auto}
+
+/* ---------- 顶栏 ---------- */
+.topbar{display:flex;align-items:center;justify-content:space-between;flex:0 0 auto}
+.brand{display:flex;align-items:center;gap:13px}
+.logo{
+  width:44px;height:44px;border-radius:14px;display:grid;place-items:center;
+  background:linear-gradient(150deg,#7C6BFF,#4E8CFF 55%,#3ED598);
+  box-shadow:0 12px 30px -12px rgba(124,107,255,.75),inset 0 1px 0 rgba(255,255,255,.35);
+}
+.logo svg{width:24px;height:24px;color:#fff}
+.brand h1{font-size:21px;letter-spacing:.06em;font-weight:700;line-height:1.1}
+.brand h1 em{font-style:normal;font-size:12px;letter-spacing:.18em;color:var(--muted);margin-left:8px;font-weight:600}
+.brand p{font-size:12px;color:var(--dim);margin-top:3px;letter-spacing:.04em}
+.top-right{display:flex;align-items:center;gap:10px}
+.pill{
+  display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 13px;border-radius:99px;
+  font-size:12px;color:var(--muted);background:rgba(255,255,255,.05);border:1px solid var(--line);
+}
+.pill .dot{width:7px;height:7px;border-radius:50%;background:var(--dim);box-shadow:0 0 0 3px rgba(255,255,255,.04)}
+.pill.ok{color:#BFEBD6;border-color:rgba(62,213,152,.28);background:rgba(62,213,152,.09)}
+.pill.ok .dot{background:var(--mint);box-shadow:0 0 8px rgba(62,213,152,.8)}
+.pill.bad{color:#FFB3BC;border-color:rgba(255,107,122,.3);background:rgba(255,107,122,.1)}
+.pill.bad .dot{background:var(--bad)}
+.ghost{
+  height:30px;padding:0 12px;border-radius:10px;border:1px solid var(--line);
+  background:rgba(255,255,255,.03);color:var(--muted);font-size:12px;cursor:pointer;
+  transition:.18s;font-family:inherit;
+}
+.ghost:hover{color:var(--txt);background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16)}
+
+/* ---------- 主体 ---------- */
+.layout{flex:1 1 auto;display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:18px;min-height:0}
+.left{display:flex;flex-direction:column;gap:14px;min-height:0}
+.right{
+  display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;padding-right:4px;
+  padding-bottom:4px;
+}
+
+/* 拖拽区 */
+.dropzone{
+  position:relative;flex:0 0 auto;padding:26px 26px 22px;border-radius:var(--r);
+  border:1.5px dashed rgba(255,255,255,.14);
+  background:
+    radial-gradient(420px 160px at 50% 0%, rgba(124,107,255,.13), transparent 70%),
+    rgba(255,255,255,.028);
+  text-align:center;transition:.22s;cursor:pointer;overflow:hidden;
+}
+.dropzone:hover{border-color:rgba(124,107,255,.55);background:
+  radial-gradient(420px 180px at 50% 0%, rgba(124,107,255,.2), transparent 70%),
+  rgba(255,255,255,.04)}
+.dropzone.over{border-color:var(--mint);background:
+  radial-gradient(460px 200px at 50% 0%, rgba(62,213,152,.22), transparent 70%),
+  rgba(62,213,152,.06);transform:scale(1.005)}
+.dropzone.grow{flex:1;display:flex;flex-direction:column;justify-content:center;padding:40px 26px 34px}
+.dz-icon{
+  width:54px;height:54px;margin:0 auto 12px;border-radius:18px;display:grid;place-items:center;
+  background:linear-gradient(150deg,rgba(124,107,255,.28),rgba(78,140,255,.16));
+  border:1px solid rgba(124,107,255,.35);
+  box-shadow:0 16px 34px -18px rgba(124,107,255,.9);
+}
+.dz-icon svg{width:26px;height:26px;color:#C6BEFF}
+.dropzone h2{font-size:17px;font-weight:600;letter-spacing:.02em}
+.dropzone p{color:var(--muted);font-size:12.5px;margin-top:6px}
+.linkbtn{
+  background:none;border:none;color:#B7AEFF;font:inherit;font-size:12.5px;cursor:pointer;
+  padding:0;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(183,174,255,.4);
+}
+.linkbtn:hover{color:#D9D3FF}
+.dz-tags{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.dz-tags span{
+  font-size:11px;color:var(--dim);padding:4px 10px;border-radius:99px;
+  border:1px solid var(--line-soft);background:rgba(255,255,255,.02);letter-spacing:.03em;
+}
+
+/* 列表栏 */
+.list-head{display:flex;align-items:center;justify-content:space-between;padding:0 4px;flex:0 0 auto}
+.list-head b{font-size:13px;font-weight:600}
+.list-head span{color:var(--dim);font-size:12px;margin-left:8px}
+.list{flex:1 1 auto;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:2px 4px 6px 2px;min-height:0}
+.empty{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  color:var(--dim);border-radius:var(--r);border:1px solid var(--line-soft);
+  background:rgba(255,255,255,.015);min-height:150px;
+}
+.empty svg{width:30px;height:30px;opacity:.4}
+.empty small{font-size:12px}
+
+/* 文件卡片 */
+.card{
+  display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:14px;align-items:center;
+  padding:12px;border-radius:16px;background:rgba(255,255,255,.035);
+  border:1px solid var(--line-soft);transition:.18s;
+}
+.card:hover{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.12)}
+.card .thumbwrap{width:104px;height:62px;position:relative}
+.card .thumb{
+  position:absolute;inset:0;width:104px;height:62px;border-radius:11px;object-fit:cover;background:#0C0F16;
+  border:1px solid rgba(255,255,255,.07);display:block;
+}
+.card .thumb-ph{width:104px;height:62px;border-radius:11px;display:grid;place-items:center;
+  background:linear-gradient(140deg,#1B2030,#0E1119);border:1px solid rgba(255,255,255,.07);color:var(--dim)}
+.card .thumb-ph svg{width:20px;height:20px}
+.card .mid{min-width:0}
+.card .name{
+  font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.card .meta{font-size:11.5px;color:var(--dim);margin-top:3px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.card .meta i{width:2px;height:2px;border-radius:50%;background:var(--dim);display:inline-block}
+.bar{margin-top:9px;height:5px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;position:relative}
+.bar i{
+  position:absolute;left:0;top:0;bottom:0;width:0;border-radius:99px;
+  background:linear-gradient(90deg,#7C6BFF,#4E8CFF 60%,#3ED598);
+  transition:width .35s ease;
+  background-size:200% 100%;animation:sheen 2.4s linear infinite;
+}
+@keyframes sheen{0%{background-position:0 0}100%{background-position:200% 0}}
+.card .stat{font-size:11.5px;color:var(--muted);margin-top:7px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.card .stat .sp{color:var(--dim)}
+.card .right{display:flex;flex-direction:column;align-items:flex-end;gap:7px;min-width:118px}
+.size-pair{font-size:12px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.size-pair b{color:var(--txt);font-weight:600}
+.chip{
+  font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid;white-space:nowrap;
+  font-variant-numeric:tabular-nums;letter-spacing:.02em;
+}
+.chip.good{color:#A9EDD0;border-color:rgba(62,213,152,.3);background:rgba(62,213,152,.1)}
+.chip.warn{color:#FFD9A3;border-color:rgba(255,180,84,.3);background:rgba(255,180,84,.1)}
+.chip.bad{color:#FFB3BC;border-color:rgba(255,107,122,.3);background:rgba(255,107,122,.1)}
+.chip.calm{color:var(--muted);border-color:var(--line);background:rgba(255,255,255,.04)}
+.card .acts{display:flex;gap:6px;align-items:center}
+.iconbtn{
+  width:28px;height:28px;border-radius:9px;display:grid;place-items:center;cursor:pointer;
+  border:1px solid var(--line-soft);background:rgba(255,255,255,.04);color:var(--muted);transition:.16s;
+  text-decoration:none;padding:0;font-family:inherit;
+}
+.iconbtn svg{width:14px;height:14px}
+.iconbtn:hover{color:var(--txt);background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.16)}
+.iconbtn.danger:hover{color:#FFB3BC;background:rgba(255,107,122,.14);border-color:rgba(255,107,122,.3)}
+.card[data-st="running"]{border-color:rgba(124,107,255,.28);background:rgba(124,107,255,.06)}
+.card[data-st="done"]{border-color:rgba(62,213,152,.22)}
+.card[data-st="error"]{border-color:rgba(255,107,122,.25)}
+.err{font-size:11.5px;color:#FFA7B2;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+/* ---------- 设置面板 ---------- */
+.panel{
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+  padding:14px 14px 15px;box-shadow:var(--shadow);
+}
+.panel-title{font-size:12px;letter-spacing:.12em;color:var(--dim);font-weight:600;margin-bottom:9px;text-transform:uppercase}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.preset{
+  position:relative;text-align:left;padding:10px 11px;border-radius:13px;cursor:pointer;
+  border:1px solid var(--line-soft);background:rgba(255,255,255,.025);transition:.18s;
+  font-family:inherit;color:var(--txt);
+}
+.preset:hover{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
+.preset.on{
+  border-color:rgba(124,107,255,.6);
+  background:linear-gradient(150deg,rgba(124,107,255,.20),rgba(78,140,255,.08));
+  box-shadow:0 10px 26px -16px rgba(124,107,255,.9);
+}
+.preset b{display:block;font-size:12.5px;font-weight:600}
+.preset small{display:block;font-size:10.5px;color:var(--dim);margin-top:4px;line-height:1.45}
+.preset .chk{
+  position:absolute;top:9px;right:9px;width:14px;height:14px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.18);display:grid;place-items:center;
+}
+.preset.on .chk{background:linear-gradient(140deg,#7C6BFF,#3ED598);border-color:transparent}
+.preset .chk svg{opacity:0;transition:.15s}
+.preset.on .chk svg{opacity:1;width:8px;height:8px;color:#0A0D14}
+.preset-note{font-size:11.5px;color:var(--dim);margin-top:10px;line-height:1.6;min-height:1.6em}
+
+.row{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.row label{font-size:12.5px;color:#C3CADB}
+.row .val{font-size:12px;color:var(--acc);background:rgba(124,107,255,.12);padding:2px 9px;border-radius:8px;font-variant-numeric:tabular-nums;font-weight:600}
+input[type=range]{
+  -webkit-appearance:none;appearance:none;width:100%;height:5px;border-radius:99px;outline:none;cursor:pointer;
+  background:linear-gradient(90deg,#7C6BFF var(--p,50%),rgba(255,255,255,.10) var(--p,50%));
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;
+  border:3px solid #7C6BFF;box-shadow:0 4px 12px -2px rgba(124,107,255,.9);cursor:grab;
+}
+input[type=range]::-webkit-slider-thumb:active{cursor:grabbing}
+.scale{display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim);margin-top:7px}
+.targetrow{display:flex;gap:8px;align-items:center}
+.targetrow input[type=number]{
+  flex:1;min-width:0;height:32px;padding:0 10px;border-radius:9px;
+  border:1px solid var(--line-soft);background:rgba(0,0,0,.28);color:var(--txt);
+  font:inherit;font-size:13px;font-variant-numeric:tabular-nums;outline:none;
+}
+.targetrow input[type=number]:focus{border-color:rgba(124,107,255,.6);box-shadow:0 0 0 3px rgba(124,107,255,.14)}
+.targetrow input[type=number]::-webkit-inner-spin-button{opacity:.35}
+.targetrow .unit{font-size:11.5px;color:var(--dim)}
+.targetrow .mini{
+  height:28px;padding:0 9px;border-radius:8px;border:1px solid var(--line-soft);
+  background:rgba(255,255,255,.04);color:var(--muted);font-size:11.5px;cursor:pointer;font-family:inherit;
+}
+.targetrow .mini:hover{color:var(--txt);background:rgba(255,255,255,.1)}
+.seg{display:flex;gap:6px;background:rgba(255,255,255,.03);padding:4px;border-radius:11px;border:1px solid var(--line-soft)}
+.seg button{
+  flex:1;border:none;border-radius:8px;padding:7px 4px;font-size:11.5px;cursor:pointer;
+  background:transparent;color:var(--muted);font-family:inherit;transition:.16s;white-space:nowrap;
+}
+.seg button.on{background:linear-gradient(150deg,rgba(124,107,255,.85),rgba(78,140,255,.7));color:#fff;font-weight:600;box-shadow:0 6px 16px -10px rgba(124,107,255,.9)}
+.seg button:hover:not(.on){color:var(--txt);background:rgba(255,255,255,.06)}
+.field{margin-top:10px}
+.field .lbl{font-size:11.5px;color:var(--dim);margin-bottom:6px}
+.switch{display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:11px;border-top:1px dashed var(--line-soft)}
+.switch .t{font-size:12.5px}
+.switch .s{font-size:10.5px;color:var(--dim);margin-top:2px}
+.toggle{width:40px;height:22px;border-radius:99px;background:rgba(255,255,255,.13);border:1px solid var(--line);position:relative;cursor:pointer;transition:.2s;flex:0 0 auto}
+.toggle i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.toggle.on{background:linear-gradient(90deg,#7C6BFF,#3ED598);border-color:transparent}
+.toggle.on i{left:20px}
+.toggle.dis{opacity:.45;cursor:not-allowed}
+.outrow{display:flex;align-items:center;gap:8px;margin-top:2px}
+.outrow .path{
+  flex:1;min-width:0;font-size:11.5px;color:var(--muted);background:rgba(0,0,0,.25);
+  border:1px solid var(--line-soft);border-radius:9px;padding:7px 9px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left;
+}
+
+/* ---------- 底部汇总 ---------- */
+.summary{
+  flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:14px 18px;border-radius:var(--r);border:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.035));
+  backdrop-filter:blur(18px);box-shadow:0 -18px 50px -30px rgba(0,0,0,.95);
+}
+.sum-stats{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.stat-item{display:flex;flex-direction:column;gap:1px}
+.stat-item .k{font-size:10.5px;color:var(--dim);letter-spacing:.08em}
+.stat-item .v{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.stat-item .v.good{color:var(--mint)}
+.arrow{color:var(--dim);font-size:14px}
+.sum-acts{display:flex;align-items:center;gap:9px}
+.primary{
+  height:42px;padding:0 26px;border-radius:12px;border:none;cursor:pointer;
+  font-family:inherit;font-size:13.5px;font-weight:600;letter-spacing:.04em;color:#fff;
+  white-space:nowrap;
+  background:linear-gradient(135deg,#7C6BFF,#4E8CFF 65%,#37C9E0);
+  box-shadow:0 14px 34px -14px rgba(104,120,255,.95),inset 0 1px 0 rgba(255,255,255,.3);
+  transition:.18s;position:relative;overflow:hidden;
+}
+.primary:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.primary:active{transform:translateY(0)}
+.primary:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none;filter:none}
+.primary.stop{background:linear-gradient(135deg,#FF6B7A,#FF8A5C);box-shadow:0 14px 34px -16px rgba(255,107,122,.9)}
+.ghostbtn{
+  height:36px;padding:0 13px;border-radius:10px;border:1px solid var(--line);
+  background:rgba(255,255,255,.04);color:#C7CEE0;font-size:12px;cursor:pointer;font-family:inherit;
+  display:inline-flex;align-items:center;gap:6px;transition:.16s;white-space:nowrap;
+}
+.ghostbtn svg{width:13px;height:13px}
+.ghostbtn #outDirLabel{max-width:132px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}
+.ghostbtn:hover{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.2)}
+
+/* toast */
+.toasts{position:fixed;right:24px;bottom:88px;display:flex;flex-direction:column;gap:8px;z-index:50;pointer-events:none}
+.toast{
+  padding:10px 14px;border-radius:11px;font-size:12.5px;color:#EAF0FB;
+  background:rgba(22,26,36,.94);border:1px solid var(--line);box-shadow:0 18px 40px -22px #000;
+  animation:tin .25s ease;max-width:340px;
+}
+.toast.good{border-color:rgba(62,213,152,.4)}
+.toast.bad{border-color:rgba(255,107,122,.45)}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* 窄屏 */
+@media (max-width:1120px){
+  .layout{grid-template-columns:minmax(0,1fr) 330px}
+}
+@media (max-width:900px){
+  body{overflow:auto}
+  .app{height:auto;min-height:100%}
+  .layout{grid-template-columns:1fr}
+  .list{max-height:52vh}
+  .summary{position:static;flex-wrap:wrap;gap:10px}
+  .sum-acts{flex-wrap:wrap;row-gap:8px}
+  .sum-stats{gap:16px}
+  .targetrow{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v9"/><path d="M8.5 8.5 12 12l3.5-3.5"/>
+          <rect x="3" y="14" width="18" height="7" rx="2.4"/><path d="M7 17.5h2.2"/><path d="M7 17.5h2.2"/>
+        </svg>
+      </div>
+      <div>
+        <h1>影压<em>VIDPRESS</em></h1>
+        <p>本地视频压缩 · 拖进来就能瘦身</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <span class="pill" id="enginePill"><span class="dot"></span><span id="engineText">引擎检测中…</span></span>
+      <button class="ghost" id="btnQuit">退出程序</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="left">
+      <div class="dropzone" id="dropzone">
+        <div class="dz-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <path d="M12 3v12"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/>
+          </svg>
+        </div>
+        <h2>把视频或整个文件夹拖到这里</h2>
+        <p>也可以 <button class="linkbtn" id="btnBrowse">点击选择文件</button> 或 <button class="linkbtn" id="btnBrowseDir">选择文件夹</button>，一次能放一整批</p>
+        <div class="dz-tags"><span>MP4 / MOV / MKV / AVI / WebM / FLV</span><span>支持整个文件夹</span><span>纯本机处理</span></div>
+      </div>
+
+      <div class="list-head">
+        <div><b id="countText">还没有视频</b><span id="sizeText"></span></div>
+        <button class="ghost" id="btnClear" style="display:none">清空列表</button>
+      </div>
+
+      <div class="list" id="list">
+        <div class="empty" id="emptyState">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m3 6 8 6.5 8-6.5"/><path d="M8.5 14.5h3"/>
+          </svg>
+          <small>列表还是空的，先丢几个视频进来吧</small>
+        </div>
+      </div>
+    </section>
+
+    <aside class="right">
+      <div class="panel">
+        <div class="panel-title">压缩方案</div>
+        <div class="presets" id="presets">
+          <button class="preset" data-k="balanced">
+            <b>均衡推荐</b><small>体积约省 70%<br>画质几乎无感</small>
+            <span class="chk"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2"><path d="m1.5 5 2.6 2.6L8.5 2"/></svg></span>
+          </button>
+          <button class="preset" data-k="quality">
+            <b>高清保真</b><small>原分辨率保留<br>适合收藏存档</small>
+            <span class="chk"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2"><path d="m1.5 5 2.6 2.6L8.5 2"/></svg></span>
+          </button>
+          <button class="preset" data-k="share">
+            <b>微信分享</b><small>长边 1280<br>发群不卡不糊</small>
+            <span class="chk"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2"><path d="m1.5 5 2.6 2.6L8.5 2"/></svg></span>
+          </button>
+          <button class="preset" data-k="tiny">
+            <b>极小体积</b><small>H.265 长边 1280<br>存手机不心疼</small>
+            <span class="chk"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2"><path d="m1.5 5 2.6 2.6L8.5 2"/></svg></span>
+          </button>
+        </div>
+        <div class="preset-note" id="presetNote"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">压缩方式</div>
+        <div class="seg" id="segMode">
+          <button data-v="crf">按画质（CRF）</button>
+          <button data-v="target">按目标体积</button>
+        </div>
+
+        <div id="crfBox" class="field" style="margin-top:13px">
+          <div class="row"><label>画质（CRF）</label><span class="val" id="crfVal">23</span></div>
+          <input type="range" id="crf" min="14" max="38" step="1" value="23">
+          <div class="scale"><span>体积更小</span><span>画质更好</span></div>
+        </div>
+
+        <div id="targetBox" class="field" style="display:none;margin-top:13px">
+          <div class="row"><label>每个视频不超过</label><span class="val" id="targetChip">100 MB</span></div>
+          <div class="targetrow">
+            <input type="number" id="targetMB" min="1" max="20000" step="1" value="100">
+            <span class="unit">MB</span>
+            <button class="mini" data-m="25">25</button>
+            <button class="mini" data-m="100">100</button>
+            <button class="mini" data-m="300">300</button>
+          </div>
+          <div class="scale"><span>自动按每个视频的时长算码率</span><span>体积优先</span></div>
+        </div>
+
+        <div class="preset-note" id="modeNote" style="margin-top:9px"></div>
+
+        <div class="field">
+          <div class="lbl">编码器</div>
+          <div class="seg" id="segCodec">
+            <button data-v="x264">H.264 兼容好</button>
+            <button data-v="x265">H.265 体积小</button>
+            <button data-v="av1">AV1 最省</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="lbl">长边上限</div>
+          <div class="seg" id="segEdge">
+            <button data-v="0">原尺寸</button>
+            <button data-v="1920">1080p</button>
+            <button data-v="1280">720p</button>
+            <button data-v="854">480p</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="lbl">帧率上限</div>
+          <div class="seg" id="segFps">
+            <button data-v="0">原帧率</button>
+            <button data-v="30">30 fps</button>
+            <button data-v="24">24 fps</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="lbl">音轨</div>
+          <div class="seg" id="segAudio">
+            <button data-v="copy">原样保留</button>
+            <button data-v="192">192k</button>
+            <button data-v="128">128k</button>
+            <button data-v="96">96k</button>
+          </div>
+        </div>
+
+        <div class="switch">
+          <div>
+            <div class="t">硬件加速</div>
+            <div class="s" id="hwHint">使用显卡编码，速度快 3–5 倍</div>
+          </div>
+          <div class="toggle" id="hwToggle"><i></i></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="summary">
+    <div class="sum-stats">
+      <div class="stat-item"><span class="k">原始总计</span><span class="v" id="sumOrig">0 MB</span></div>
+      <span class="arrow">→</span>
+      <div class="stat-item"><span class="k">压缩后</span><span class="v" id="sumOut">—</span></div>
+      <div class="stat-item"><span class="k">节省</span><span class="v good" id="sumSave">—</span></div>
+      <div class="stat-item"><span class="k">预估</span><span class="v" id="sumEst" style="color:var(--dim)">—</span></div>
+    </div>
+    <div class="sum-acts">
+      <button class="ghostbtn" id="btnOutDir" title="更换压缩结果保存位置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2.5h6a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span id="outDirLabel">保存位置</span>
+      </button>
+      <button class="ghostbtn" id="btnZip" style="display:none">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M12 3v12"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/></svg>
+        打包下载
+      </button>
+      <button class="ghostbtn" id="btnOpenDir">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2.5h6a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        打开文件夹
+      </button>
+      <button class="primary" id="btnStart">开始压缩</button>
+    </div>
+  </footer>
+</div>
+
+<div class="toasts" id="toasts"></div>
+<input type="file" id="fileInput" multiple accept="video/*,.mp4,.mov,.mkv,.avi,.webm,.flv,.m4v,.ts,.wmv,.3gp,.mpg,.mpeg,.rmvb" hidden>
+<input type="file" id="dirInput" webkitdirectory directory multiple hidden>
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+
+const PRESETS = {
+  balanced: { codec:'x264', crf:23, longEdge:1920, fpsCap:0, audio:'128',
+    note:'H.264 · 1080p 以内。日常视频一般能省 60–80%，画质几乎看不出差别，所有设备都能播。' },
+  quality: { codec:'x264', crf:19, longEdge:0, fpsCap:0, audio:'192',
+    note:'保留原分辨率、高码率，只丢掉冗余数据。适合素材存档或二次剪辑，体积通常省 40–60%。' },
+  share: { codec:'x264', crf:26, longEdge:1280, fpsCap:30, audio:'96',
+    note:'长边压到 1280、30 帧，微信群发不会超限、播放不卡。体积一般只剩原来的 10–20%。' },
+  tiny: { codec:'x265', crf:30, longEdge:1280, fpsCap:30, audio:'96',
+    note:'H.265 编码，体积最省。注意：少数老设备、老播放器不支持 H.265，请确认接收方能播。' }
+};
+
+let INFO = null;
+let JOBS = [];
+let OUTDIR = '';
+let PRESET = 'balanced';
+let S = { codec:'x264', crf:23, longEdge:1920, fpsCap:0, audio:'128', hw:false,
+          mode:'crf', targetMB:100 };
+let uploads = [];
+const upEls = new Map();
+const cardEls = new Map();
+let pollTimer = null;
+let busy = false;
+let Live = true;
+
+/* ---------------- 工具函数 ---------------- */
+const fmtSize = b => {
+  if (!b || b < 0) return '—';
+  const u = ['B','KB','MB','GB','TB'];
+  let i = 0, v = b;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return (v >= 100 ? Math.round(v) : v.toFixed(v >= 10 ? 1 : 2)) + ' ' + u[i];
+};
+const fmtDur = s => {
+  if (!s) return '—';
+  s = Math.round(s);
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+  return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(sec).padStart(2,'0');
+};
+const fmtLeft = s => {
+  if (!s || s <= 0) return '';
+  s = Math.round(s);
+  if (s < 1) return '不到 1 秒';
+  if (s >= 3600) return Math.floor(s/3600) + ' 小时 ' + Math.floor(s%3600/60) + ' 分';
+  if (s >= 60) return Math.floor(s/60) + ' 分 ' + (s%60) + ' 秒';
+  return s + ' 秒';
+};
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const codecLabel = c => c === 'x265' ? 'H.265' : c === 'av1' ? 'AV1' : 'H.264';
+const resLabel = j => {
+  if (!j.width || !j.height) return '';
+  const short = Math.min(j.width, j.height);
+  const map = {2160:'4K',1440:'2K',1080:'1080p',720:'720p',480:'480p',360:'360p'};
+  const best = Object.keys(map).map(Number).reduce((a,b)=> Math.abs(b-short) < Math.abs(a-short) ? b : a);
+  return Math.abs(best - short) <= 40 ? map[best] : (j.width + '×' + j.height);
+};
+
+function toast(msg, kind) {
+  const el = document.createElement('div');
+  el.className = 'toast' + (kind ? ' ' + kind : '');
+  el.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(6px)'; el.style.transition = '.3s'; }, 2600);
+  setTimeout(() => el.remove(), 3100);
+}
+
+/* ---------------- 预估 ---------------- */
+function estimate(job) {
+  if (S.mode === 'target') {
+    const t = (Number(S.targetMB) || 0) * 1024 * 1024;
+    if (!t) return 0;
+    const cap = Math.round(t * 0.96);
+    return job.size && job.size < cap ? job.size : cap;
+  }
+  if (!job.duration) return 0;
+  let w = job.width || 1920, h = job.height || 1080;
+  const le = Number(S.longEdge) || 0;
+  if (le && Math.max(w, h) > le) {
+    if (w >= h) { h = Math.round(h * le / w); w = le; } else { w = Math.round(w * le / h); h = le; }
+  }
+  let fps = job.fps || 30;
+  if (S.fpsCap && fps > S.fpsCap) fps = S.fpsCap;
+  const px = w * h * Math.max(fps, 12);
+  const cf = S.codec === 'x265' ? 0.68 : S.codec === 'av1' ? 0.58 : 1;
+  const br = px * 0.055 * Math.pow(2, -(S.crf - 23) / 6) * cf;
+  const ab = S.audio === 'copy' ? 128000 : Number(S.audio || 0) * 1000;
+  return Math.max(2048, (br + ab) / 8 * job.duration);
+}
+
+/* ---------------- 设置同步 ---------------- */
+function syncUI() {
+  $$('#presets .preset').forEach(b => b.classList.toggle('on', b.dataset.k === PRESET && S.mode === 'crf'));
+  $('#presetNote').textContent = S.mode === 'crf'
+    ? (PRESET === 'custom'
+        ? '自定义参数：' + codecLabel(S.codec) + ' · CRF ' + S.crf + ' · ' + (S.longEdge ? '长边 ' + S.longEdge : '原尺寸')
+        : (PRESETS[PRESET] ? PRESETS[PRESET].note : ''))
+    : '目标体积模式下，画质参数交给码率计算，方案卡片只决定编码器与分辨率。';
+  $('#crf').value = S.crf;
+  $('#crfVal').textContent = S.crf;
+  const p = (S.crf - 14) / (38 - 14) * 100;
+  $('#crf').style.setProperty('--p', p + '%');
+  $('#targetMB').value = S.targetMB;
+  $('#targetChip').textContent = (Number(S.targetMB) || 0) + ' MB';
+  $('#crfBox').style.display = S.mode === 'crf' ? 'block' : 'none';
+  $('#targetBox').style.display = S.mode === 'target' ? 'block' : 'none';
+  $('#modeNote').textContent = S.mode === 'target'
+    ? ('每个视频按自己的时长单独算码率，体积控制在 ' + (Number(S.targetMB) || 0) + ' MB 以内。' +
+       (S.hw ? '硬件编码为单遍，误差约 ±5%。' : '软件编码跑两遍，结果更贴近目标。') +
+       '若码率过低会自动贴到最低可行值并提示。')
+    : ('当前按画质压缩：' + codecLabel(S.codec) + ' · CRF ' + S.crf + '，体积由画面复杂度决定，适合一次压一批不同素材。');
+  const mark = (sel, v) => $$(sel + ' button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(v)));
+  mark('#segMode', S.mode);
+  mark('#segCodec', S.codec);
+  mark('#segEdge', S.longEdge);
+  mark('#segFps', S.fpsCap);
+  mark('#segAudio', S.audio);
+  const hwOk = !!(INFO && INFO.hw);
+  const tg = $('#hwToggle');
+  tg.classList.toggle('on', hwOk && S.hw);
+  tg.classList.toggle('dis', !hwOk);
+  $('#hwHint').textContent = hwOk
+    ? (S.hw ? '已启用显卡编码，速度快 3–5 倍，体积会略大一点' : '使用显卡编码，速度快 3–5 倍')
+    : '当前显卡不支持硬件编码，将使用 CPU 压缩';
+  saveLocal();
+  refreshSummary();
+}
+
+function setPreset(k) {
+  PRESET = k;
+  if (PRESETS[k]) Object.assign(S, { mode:'crf', codec:PRESETS[k].codec, crf:PRESETS[k].crf, longEdge:PRESETS[k].longEdge, fpsCap:PRESETS[k].fpsCap, audio:PRESETS[k].audio });
+  syncUI();
+}
+function custom() { PRESET = 'custom'; syncUI(); }
+
+function saveLocal() {
+  try {
+    localStorage.setItem('vidpress.settings', JSON.stringify({ S, PRESET, OUTDIR }));
+  } catch (e) {}
+}
+function loadLocal() {
+  try {
+    const d = JSON.parse(localStorage.getItem('vidpress.settings') || '{}');
+    if (d.S && typeof d.S === 'object') S = Object.assign(S, d.S);
+    if (d.PRESET) PRESET = d.PRESET;
+    if (d.OUTDIR) OUTDIR = d.OUTDIR;
+  } catch (e) {}
+}
+
+/* ---------------- 上传 ---------------- */
+const VIDEO_EXT = /\.(mp4|m4v|mov|mkv|avi|webm|flv|wmv|ts|m2ts|3gp|mpg|mpeg|rmvb|rm|ogv|asf|vob)$/i;
+const isVideo = f => /^video\//.test(f.type || '') || VIDEO_EXT.test(f.name || '');
+let upQueue = [];
+let upActive = 0;
+const MAX_FILES = 200;
+
+function addFiles(fileList) {
+  let files = Array.from(fileList || []).filter(f => f && f.size > 0 && isVideo(f));
+  if (!files.length) return;
+  if (!INFO || !INFO.ready) { toast('压缩引擎还没就绪，请检查 ffmpeg 是否放好', 'bad'); return; }
+  const room = MAX_FILES - (JOBS.length + uploads.length + upQueue.length);
+  if (room <= 0) { toast('一次最多放 ' + MAX_FILES + ' 个视频，先压完或清空一批', 'bad'); return; }
+  if (files.length > room) {
+    toast('超出 ' + MAX_FILES + ' 个上限，只取前 ' + room + ' 个', 'bad');
+    files = files.slice(0, room);
+  }
+  upQueue.push(...files);
+  pumpUploads();
+}
+
+function pumpUploads() {
+  while (upActive < 2 && upQueue.length) {
+    const f = upQueue.shift();
+    upActive++;
+    uploadOne(f, () => { upActive--; pumpUploads(); });
+  }
+}
+
+async function walkEntry(entry, out) {
+  if (!entry) return;
+  if (entry.isFile) {
+    const f = await new Promise((res, rej) => entry.file(res, rej));
+    if (isVideo(f)) out.push(f);
+  } else if (entry.isDirectory) {
+    const reader = entry.createReader();
+    while (true) {
+      const batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+      if (!batch.length) break;
+      for (const e of batch) await walkEntry(e, out);
+    }
+  }
+}
+
+async function addFromDrop(dt) {
+  const items = (dt && dt.items) || [];
+  const entries = [];
+  for (const it of items) {
+    if (it.kind === 'file' && it.webkitGetAsEntry) {
+      const e = it.webkitGetAsEntry();
+      if (e) entries.push(e);
+    }
+  }
+  if (!entries.length) { addFiles(dt && dt.files); return; }
+  const out = [];
+  for (const e of entries) await walkEntry(e, out);
+  if (!out.length) { toast('没找到视频文件，支持 MP4 / MOV / MKV / AVI 等'); return; }
+  addFiles(out);
+}
+
+function uploadOne(file, done) {
+  const uid = 'u' + Math.random().toString(36).slice(2, 9);
+  const item = { uid, name:file.name, size:file.size, pct:0, err:'' };
+  uploads.push(item);
+  renderUploads();
+  const finish = () => { if (done) { const d = done; done = null; d(); } };
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', '/api/upload?name=' + encodeURIComponent(file.name));
+  xhr.responseType = 'text';
+  xhr.upload.onprogress = e => {
+    if (e.lengthComputable) { item.pct = e.loaded / e.total * 100; renderUploads(); }
+  };
+  xhr.onload = () => {
+    let r = {};
+    try { r = JSON.parse(xhr.responseText || '{}'); } catch (e) {}
+    uploads = uploads.filter(u => u.uid !== uid);
+    const el = upEls.get(uid); if (el) { el.remove(); upEls.delete(uid); }
+    if (r.ok && r.job) {
+      JOBS.push(r.job);
+      renderJobs();
+    } else {
+      toast('「' + file.name + '」添加失败：' + (r.error || '未知错误'), 'bad');
+      renderJobs();
+    }
+    finish();
+  };
+  xhr.onerror = () => {
+    uploads = uploads.filter(u => u.uid !== uid);
+    const el = upEls.get(uid); if (el) { el.remove(); upEls.delete(uid); }
+    toast('「' + file.name + '」上传失败，请重试', 'bad');
+    toggleEmpty();
+    finish();
+  };
+  xhr.send(file);
+}
+
+function renderUploads() {
+  uploads.forEach(u => {
+    let el = upEls.get(u.uid);
+    if (!el) {
+      el = document.createElement('article');
+      el.className = 'card';
+      el.dataset.st = 'running';
+      el.innerHTML =
+        '<div class="thumb-ph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m3 6 8 6.5 8-6.5"/></svg></div>' +
+        '<div class="mid"><div class="name"></div><div class="meta"></div><div class="bar"><i></i></div><div class="stat"></div></div>' +
+        '<div class="right"><div class="size-pair"></div><div class="chip calm">读取中</div><div class="acts"></div></div>';
+      $('#list').prepend(el);
+      upEls.set(u.uid, el);
+    }
+    el.querySelector('.name').textContent = u.name;
+    el.querySelector('.meta').textContent = '正在读取视频信息…';
+    el.querySelector('.bar i').style.width = u.pct + '%';
+    el.querySelector('.stat').textContent = u.pct >= 99.5 ? '正在分析视频…' : '读取中 ' + Math.round(u.pct) + '%';
+    el.querySelector('.size-pair').textContent = fmtSize(u.size);
+  });
+  toggleEmpty();
+}
+
+/* ---------------- 列表渲染 ---------------- */
+function toggleEmpty() {
+  const empty = JOBS.length === 0 && uploads.length === 0;
+  $('#emptyState').style.display = empty ? 'flex' : 'none';
+  $('#dropzone').classList.toggle('grow', empty);
+  $('#list').style.display = empty ? 'none' : 'flex';
+  document.querySelector('.list-head').style.display = empty ? 'none' : 'flex';
+  $('#btnClear').style.display = JOBS.length ? 'inline-flex' : 'none';
+  const total = JOBS.reduce((a, j) => a + (j.size || 0), 0);
+  $('#countText').textContent = JOBS.length ? '已添加 ' + JOBS.length + ' 个视频' : '还没有视频';
+  $('#sizeText').textContent = JOBS.length ? '· 共 ' + fmtSize(total) : '';
+}
+
+function makeCard(job) {
+  const el = document.createElement('article');
+  el.className = 'card';
+  el.dataset.id = job.id;
+  el.innerHTML =
+    '<div class="thumbwrap"><div class="thumb-ph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m3 6 8 6.5 8-6.5"/></svg></div></div>' +
+    '<div class="mid"><div class="name"></div><div class="meta"></div><div class="bar"><i></i></div><div class="stat"></div><div class="err" style="display:none"></div></div>' +
+    '<div class="right"><div class="size-pair"></div><div class="chip calm">等待中</div><div class="acts"></div></div>';
+  const wrap = el.querySelector('.thumbwrap');
+  const img = document.createElement('img');
+  img.className = 'thumb';
+  img.loading = 'lazy';
+  img.alt = '';
+  img.src = '/api/thumb?id=' + encodeURIComponent(job.id) + '&t=' + Date.now();
+  let tries = 0;
+  img.onerror = () => {
+    if (tries++ < 2) {
+      setTimeout(() => { img.src = '/api/thumb?id=' + encodeURIComponent(job.id) + '&r=' + Date.now(); }, 600 * tries);
+    } else { img.remove(); }
+  };
+  wrap.appendChild(img);
+  el._imgTried = true;
+  return el;
+}
+
+function actBtn(kind, title, cb, svg) {
+  const b = document.createElement('button');
+  b.className = 'iconbtn' + (kind === 'danger' ? ' danger' : '');
+  b.title = title;
+  b.innerHTML = svg;
+  b.onclick = cb;
+  return b;
+}
+const SVG = {
+  dl:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M4.5 19h15"/></svg>',
+  open:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2.5h6a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  del:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 7h14"/><path d="M8 7V5h8v2"/><path d="M6.5 7l.8 12h9.4l.8-12"/></svg>',
+  stop:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>'
+};
+
+function updateActs(el, job) {
+  const st = job.status;
+  if (el.dataset.st === st) return;
+  el.dataset.st = st;
+  const acts = el.querySelector('.acts');
+  acts.innerHTML = '';
+  if (st === 'done') {
+    const a = document.createElement('a');
+    a.className = 'iconbtn';
+    a.title = '下载压缩后的视频';
+    a.href = '/api/file?path=' + encodeURIComponent(job.outPath || '');
+    a.innerHTML = SVG.dl;
+    acts.appendChild(a);
+    acts.appendChild(actBtn('', '在文件夹中查看', () => post('/api/reveal', { path:job.outPath }), SVG.open));
+  } else if (st === 'running' || st === 'queued') {
+    acts.appendChild(actBtn('danger', '取消', () => post('/api/cancel', { id:job.id }), SVG.stop));
+  } else if (st === 'error') {
+    acts.appendChild(actBtn('', '重试', () => startJobs([job.id]), SVG.dl));
+  }
+  if (st !== 'running' && st !== 'queued') {
+    acts.appendChild(actBtn('danger', '移除', () => post('/api/remove', { id:job.id }).then(refresh), SVG.del));
+  }
+}
+
+function updateCard(el, job) {
+  el.querySelector('.name').textContent = job.name;
+  el.querySelector('.name').title = job.name;
+  const meta = [];
+  if (job.duration) meta.push(fmtDur(job.duration));
+  if (resLabel(job)) meta.push(resLabel(job));
+  if (job.fps) meta.push(Math.round(job.fps) + 'fps');
+  if (job.size) meta.push(fmtSize(job.size));
+  el.querySelector('.meta').textContent = meta.join(' · ');
+
+  const bar = el.querySelector('.bar');
+  const st = job.status;
+  bar.style.display = (st === 'running') ? 'block' : 'none';
+  if (st === 'running') bar.querySelector('i').style.width = Math.max(2, job.percent || 0) + '%';
+
+  const stat = el.querySelector('.stat');
+  const sizePair = el.querySelector('.size-pair');
+  const chip = el.querySelector('.chip');
+  const err = el.querySelector('.err');
+  err.style.display = 'none';
+
+  // 大小信息
+  if (st === 'done' || (st === 'running' && job.outSize)) {
+    sizePair.innerHTML = fmtSize(job.size) + ' → <b>' + fmtSize(job.outSize) + '</b>';
+  } else {
+    sizePair.textContent = fmtSize(job.size);
+  }
+  chip.className = 'chip';
+  if (st === 'queued' || st === 'ready') {
+    chip.classList.add('calm'); chip.textContent = st === 'ready' ? '待压缩' : '等待中';
+    const e = estimate(job);
+    stat.innerHTML = '预计 <span style="color:var(--muted)">≈ ' + fmtSize(e) + '</span>';
+  } else if (st === 'running') {
+    const pct = Math.max(1, Math.round(job.percent || 0));
+    const head = (job.stageTotal > 1 ? '第 ' + job.stage + '/' + job.stageTotal + ' 遍 · ' : '') + '压缩中 ' + pct + '%';
+    const parts = [head];
+    if (job.speed) parts.push(job.speed.replace(/x$/,'') + '× 速度');
+    const left = fmtLeft(job.eta);
+    if (left) parts.push('还剩 ' + left);
+    stat.textContent = parts.join(' · ');
+    chip.classList.add('calm'); chip.textContent = job.percent >= 99 ? '收尾中' : pct + '%';
+  } else if (st === 'done') {
+    const diff = job.size - job.outSize;
+    const pct = job.size ? Math.round(diff / job.size * 100) : 0;
+    if (job.copied) {
+      chip.classList.add('calm'); chip.textContent = '无需压缩';
+      stat.textContent = job.note || '原片已小于目标体积，保留原画质';
+    } else if (job.bigger) {
+      chip.classList.add('warn'); chip.textContent = '体积未变小';
+      stat.textContent = '这段视频本身已是高压缩比，再压收益很小；建议提高 CRF 或降低分辨率';
+    } else {
+      chip.classList.add('good'); chip.textContent = '省 ' + pct + '%';
+      let s = '完成 · 省下 <span style="color:var(--mint)">' + fmtSize(diff) + '</span>' + (job.hwUsed ? ' · 显卡编码' : '');
+      if (job.note) s += ' · ' + esc(job.note);
+      stat.innerHTML = s;
+    }
+  } else if (st === 'error') {
+    chip.classList.add('bad'); chip.textContent = '失败';
+    stat.textContent = '压缩失败';
+    err.textContent = (job.error || '').split('\n').filter(Boolean).slice(-1)[0] || '未知错误';
+    err.title = job.error || '';
+    err.style.display = 'block';
+  } else if (st === 'canceled') {
+    chip.classList.add('calm'); chip.textContent = '已取消';
+    stat.textContent = '';
+  }
+  updateActs(el, job);
+}
+
+function renderJobs() {
+  const ids = new Set(JOBS.map(j => j.id));
+  for (const [id, el] of Array.from(cardEls)) {
+    if (!ids.has(id)) { el.remove(); cardEls.delete(id); }
+  }
+  JOBS.forEach(job => {
+    let el = cardEls.get(job.id);
+    if (!el) { el = makeCard(job); cardEls.set(job.id, el); $('#list').appendChild(el); }
+    updateCard(el, job);
+    $('#list').appendChild(el);
+  });
+  toggleEmpty();
+  refreshSummary();
+  refreshStartBtn();
+}
+
+function refreshSummary() {
+  const total = JOBS.reduce((a, j) => a + (j.size || 0), 0);
+  const done = JOBS.filter(j => j.status === 'done');
+  const outDone = done.reduce((a, j) => a + (j.outSize || 0), 0);
+  const origDone = done.reduce((a, j) => a + (j.size || 0), 0);
+  const est = JOBS.filter(j => j.status !== 'done' && j.status !== 'error').reduce((a, j) => a + estimate(j), 0);
+  $('#sumOrig').textContent = fmtSize(total);
+  $('#sumOut').textContent = done.length ? fmtSize(outDone) : '—';
+  if (done.length && origDone) {
+    const pct = Math.round((1 - outDone / origDone) * 100);
+    $('#sumSave').textContent = (pct >= 0 ? '↓ ' : '↑ ') + Math.abs(pct) + '%';
+  } else {
+    $('#sumSave').textContent = '—';
+  }
+  $('#sumEst').textContent = est ? '≈ ' + fmtSize(est) : '—';
+  $('#btnZip').style.display = done.length ? 'inline-flex' : 'none';
+}
+
+function refreshStartBtn() {
+  const btn = $('#btnStart');
+  const active = JOBS.filter(j => j.status === 'running' || j.status === 'queued');
+  const idle = JOBS.filter(j => j.status !== 'running' && j.status !== 'queued');
+  if (active.length) {
+    btn.textContent = '停止全部';
+    btn.classList.add('stop');
+    btn.disabled = false;
+  } else {
+    btn.textContent = '开始压缩';
+    btn.classList.remove('stop');
+    btn.disabled = idle.length === 0;
+  }
+}
+
+/* ---------------- 请求 ---------------- */
+async function post(url, body) {
+  try {
+    const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body || {}) });
+    return await r.json();
+  } catch (e) { return { ok:false, error:String(e) }; }
+}
+async function refresh() {
+  try {
+    const r = await fetch('/api/jobs');
+    const d = await r.json();
+    if (d.ok) { JOBS = d.jobs; if (d.outDir && !OUTDIR) { OUTDIR = d.outDir; setOutDirText(); } renderJobs(); }
+  } catch (e) {}
+}
+
+/* ---------------- 压缩 ---------------- */
+async function startJobs(ids) {
+  ids = ids || JOBS.filter(j => j.status !== 'running' && j.status !== 'queued').map(j => j.id);
+  if (!ids.length) { toast('先添加几个视频再开始'); return; }
+  const r = await post('/api/start', { ids, settings:S, outDir:OUTDIR });
+  if (r.ok) {
+    toast('开始压缩 ' + r.started.length + ' 个视频', 'good');
+    refresh();
+  } else {
+    toast(r.error || '启动失败', 'bad');
+  }
+}
+
+async function stopAll() {
+  const active = JOBS.filter(j => j.status === 'running' || j.status === 'queued');
+  await Promise.all(active.map(j => post('/api/cancel', { id:j.id })));
+  toast('已停止 ' + active.length + ' 个任务');
+  setTimeout(refresh, 500);
+}
+
+/* ---------------- 输出目录 ---------------- */
+function setOutDirText() {
+  const last = (OUTDIR || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop();
+  $('#outDirLabel').textContent = last || '保存位置';
+  $('#btnOutDir').title = '压缩结果保存到：' + (OUTDIR || '—') + '（点击更换）';
+}
+
+/* ---------------- 事件绑定 ---------------- */
+function bind() {
+  const dz = $('#dropzone');
+  ['dragenter','dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('over'); }));
+  ['dragleave','drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('over'); }));
+  window.addEventListener('dragover', e => { e.preventDefault(); });
+  window.addEventListener('drop', e => {
+    e.preventDefault();
+    dz.classList.remove('over');
+    if (e.dataTransfer) addFromDrop(e.dataTransfer);
+  });
+  dz.addEventListener('click', e => {
+    if (e.target.closest('button')) return;
+    $('#fileInput').click();
+  });
+  $('#btnBrowse').addEventListener('click', e => { e.stopPropagation(); $('#fileInput').click(); });
+  $('#btnBrowseDir').addEventListener('click', e => { e.stopPropagation(); $('#dirInput').click(); });
+  $('#fileInput').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+  $('#dirInput').addEventListener('change', e => {
+    addFiles(e.target.files);
+    e.target.value = '';
+    toast('已把文件夹里的视频加入队列', 'good');
+  });
+  document.addEventListener('paste', e => {
+    const items = Array.from((e.clipboardData && e.clipboardData.files) || []);
+    if (items.length) addFiles(items);
+  });
+
+  $$('#presets .preset').forEach(b => b.addEventListener('click', () => setPreset(b.dataset.k)));
+
+  $('#crf').addEventListener('input', e => { S.crf = Number(e.target.value); custom(); });
+  const segBind = (sel, key) => $$(sel + ' button').forEach(b => b.addEventListener('click', () => {
+    const v = b.dataset.v;
+    S[key] = (key === 'longEdge' || key === 'fpsCap') ? Number(v) : v;
+    custom();
+  }));
+  segBind('#segMode', 'mode');
+  segBind('#segCodec', 'codec');
+  segBind('#segEdge', 'longEdge');
+  segBind('#segFps', 'fpsCap');
+  segBind('#segAudio', 'audio');
+
+  $('#targetMB').addEventListener('input', e => {
+    const v = Math.max(1, Number(e.target.value) || 1);
+    S.targetMB = v; PRESET = 'custom'; syncUI();
+  });
+  $$('.targetrow .mini').forEach(b => b.addEventListener('click', () => {
+    S.targetMB = Number(b.dataset.m); S.mode = 'target'; PRESET = 'custom'; syncUI();
+  }));
+
+  $('#hwToggle').addEventListener('click', () => {
+    if (!INFO || !INFO.hw) { toast('当前机器没有可用的硬件编码器'); return; }
+    S.hw = !S.hw; syncUI();
+  });
+
+  $('#btnOutDir').addEventListener('click', async () => {
+    const btn = $('#btnOutDir');
+    btn.disabled = true;
+    const r = await post('/api/pickdir', {});
+    btn.disabled = false;
+    if (r.ok && r.path) { OUTDIR = r.path; setOutDirText(); saveLocal(); toast('输出位置已更改', 'good'); }
+  });
+
+  $('#btnStart').addEventListener('click', () => {
+    const active = JOBS.filter(j => j.status === 'running' || j.status === 'queued');
+    if (active.length) stopAll(); else startJobs();
+  });
+
+  $('#btnClear').addEventListener('click', async () => {
+    await post('/api/clear', {});
+    cardEls.forEach(el => el.remove());
+    cardEls.clear();
+    refresh();
+  });
+
+  $('#btnZip').addEventListener('click', async () => {
+    $('#btnZip').disabled = true;
+    const r = await post('/api/zip', {});
+    $('#btnZip').disabled = false;
+    if (r.ok) {
+      const a = document.createElement('a');
+      a.href = '/api/file?path=' + encodeURIComponent(r.path);
+      a.download = r.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      toast('已打包 ' + r.count + ' 个文件', 'good');
+    } else {
+      toast(r.error || '打包失败', 'bad');
+    }
+  });
+
+  $('#btnOpenDir').addEventListener('click', () => post('/api/reveal', { path:OUTDIR }));
+
+  $('#btnQuit').addEventListener('click', async () => {
+    const active = JOBS.some(j => j.status === 'running' || j.status === 'queued');
+    if (active && !confirm('还有任务在压缩，退出会中断它们。确定退出吗？')) return;
+    await post('/api/quit', {});
+    Live = false;
+    document.body.style.transition = '.3s';
+    document.body.style.opacity = '0.15';
+    setTimeout(() => {
+      document.body.innerHTML = '<div style="height:100%;display:grid;place-items:center;color:#8B94A7;font-size:14px;letter-spacing:.05em;background:#070910">影压已退出，这个页面可以关掉了</div>';
+    }, 420);
+  });
+
+  window.addEventListener('beforeunload', () => { Live = false; });
+}
+
+/* ---------------- 启动 ---------------- */
+async function boot() {
+  loadLocal();
+  bind();
+  try {
+    const r = await fetch('/api/info');
+    INFO = await r.json();
+  } catch (e) { INFO = { ready:false }; }
+
+  const pill = $('#enginePill');
+  if (INFO && INFO.ready) {
+    pill.classList.add('ok');
+    $('#engineText').textContent = '引擎就绪' + (INFO.hw ? ' · 硬件加速可用' : '');
+    pill.title = 'ffmpeg ' + (INFO.version || '');
+  } else {
+    pill.classList.add('bad');
+    $('#engineText').textContent = '未找到 ffmpeg';
+    toast('没有找到 ffmpeg.exe，压缩功能不可用', 'bad');
+  }
+  OUTDIR = OUTDIR || (INFO && INFO.outDir) || '';
+  setOutDirText();
+  if (PRESETS[PRESET]) setPreset(PRESET); else syncUI();
+
+  if (localStorage.getItem('vidpress.hw') === '1' && INFO && INFO.hw) S.hw = true;
+  syncUI();
+
+  await refresh();
+  pollTimer = setInterval(() => {
+    if (!Live || document.hidden) return;
+    refresh();
+  }, 800);
+}
+boot();
+</script>
+</body>
+</html>
