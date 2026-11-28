@@ -1,0 +1,9 @@
+# 压缩内核与产物，不入库
+ffmpeg/
+cache/
+压缩结果/
+__pycache__/
+*.pyc
+
+# 本机日志
+*.log
